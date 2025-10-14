@@ -13,9 +13,9 @@ class EmotionClass:
     def Emotion_Sensing(self, input):
         # 处理输入长度
         original_input = input
-        if len(input) > 100:
-            input = input[:100]
-            print(f"Input is too long, only the first 100 characters will be used. Original length: {len(original_input)}")
+        if len(input) > 200:
+            input = input[:200]
+            print(f"Input is too long, only the first 200 characters will be used. Original length: {len(original_input)}")
         
         print(f"Processing input: {input}")
         
@@ -100,4 +100,5 @@ class EmotionClass:
             return result
         except Exception as e:
             print(f"Error in Emotion_Sensing: {str(e)}")
-            return None
+            # 返回默认的情绪分析结果
+            return {"feeling": "default", "score": "5"}

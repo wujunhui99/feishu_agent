@@ -11,10 +11,10 @@ from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
-from langchain.chains import create_history_aware_retriever, create_retrieval_chain
+from langchain.chains import create_retrieval_chain
 from langchain.chains.combine_documents import create_stuff_documents_chain
-from .Memory import MemoryClass
-from .Storage import get_user
+# from .Memory import MemoryClass  # 不再需要
+# from .Storage import get_user     # 不再需要
 from langchain_core.output_parsers import PydanticOutputParser
 
 # 配置管理
@@ -109,7 +109,7 @@ class ScheduleModify(BaseModel):
     end: Optional[ScheduleSchemaSet_data_end] = Field(None, description="日程结束时间")
     summary: Optional[str] = Field(None, description=f"日程标题，最大不超过2048个字符")
 
-# 删除模型
+# 删除
 class DeleteSchedule(BaseModel):
     summary: str = Field(description="日程标题")
     description: Optional[str] = Field(description="日程描述")
@@ -139,17 +139,12 @@ def get_info_from_local(query: str) -> str:
         str: 从知识库中检索到的答案
     """
     print("-------RAG-------------")
-    # 简化：不使用用户特定的聊天历史，或使用默认session
-    llm = ChatOpenAI(model=os.getenv("BASE_MODEL"))
-    memory = MemoryClass(memorykey=os.getenv("MEMORY_KEY"),model=os.getenv("BASE_MODEL"))
-    chat_history = []  # 简化：不使用聊天历史，或使用默认session
+    print(f"Query: {query}")
     
-    condense_question_prompt = ChatPromptTemplate.from_messages([
-        ("system", "给出聊天记录和最新的用户问题。可能会引用聊天记录中的上下文，提出一个可以理解的独立问题。没有聊天记录，请勿回答。必要时重新配制，否则原样退还。"),
-        ("placeholder", "{chat_history}"),
-        ("human", "{input}"),
-    ])
+    # 简化版本：不使用聊天历史，直接进行知识库检索
+    llm = ChatOpenAI(model=os.getenv("BASE_MODEL"))
 
+    # 设置向量数据库
     client = QdrantClient(path=os.getenv("PERSIST_DIR","./vector_store"))
     vector_store = QdrantVectorStore(
         client=client, 
@@ -161,30 +156,33 @@ def get_info_from_local(query: str) -> str:
         )
     )
     
+    # 检索器
     retriever = vector_store.as_retriever(
         search_type="mmr",
         search_kwargs={"k": 5, "fetch_k": 10}
     )
     
-    qa_chain = create_retrieval_chain(
-        create_history_aware_retriever(llm, retriever, condense_question_prompt),
-        create_stuff_documents_chain(
-            llm,
-            ChatPromptTemplate.from_messages([
-                ("system", "你是回答问题的助手。使用下列检索到的上下文回答。这个问题。如果你不知道答案，就说你不知道。最多使用三句话，并保持回答简明扼要。\n\n{context}"),
-                ("placeholder", "{chat_history}"),
-                ("human", "{input}"),
-            ])
-        )
+    # 简化的QA链：直接基于查询和检索到的文档回答
+    qa_chain = create_stuff_documents_chain(
+        llm,
+        ChatPromptTemplate.from_messages([
+            ("system", "你是回答问题的助手。使用下列检索到的上下文回答用户的问题。如果你不知道答案，就说你不知道。最多使用三句话，并保持回答简明扼要。\n\n{context}"),
+            ("human", "{input}"),
+        ])
     )
     
+    # 检索相关文档
+    docs = retriever.get_relevant_documents(query)
+    
+    # 生成回答
     res = qa_chain.invoke({
         "input": query,
-        "chat_history": chat_history,
+        "context": docs,
     })
+    
     print("-------RAG- OUTPUT------------")
     print(res)
-    return res["answer"]
+    return res
 
 @tool
 def create_todo(todo: TodoInput) -> str:

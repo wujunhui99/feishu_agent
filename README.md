@@ -70,24 +70,25 @@ sudo apt-get install redis-stack-server
 - 下载并安装 Redis Stack
 
 #### 2.3 安装 Python 依赖
-使用 Poetry 安装项目依赖：
+使用 uv 安装项目依赖：
 ```bash
-# 安装 Poetry（如果未安装）
-pip install poetry
+# 安装 uv（如果未安装）
+# MacOS/Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# 安装项目依赖
-poetry install
+# Windows
+powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 
-# 激活虚拟环境（二选一）：
-# 方式1：使用新的 env activate 命令（推荐）
-poetry env use python3
-source $(poetry env info --path)/bin/activate  # Unix/MacOS
+# 或使用 pip 安装
+pip install uv
+
+# 安装项目依赖（uv 会自动创建虚拟环境）
+uv sync
+
+# 激活虚拟环境
+source .venv/bin/activate  # Unix/MacOS
 # 或
-.\$(poetry env info --path)\Scripts\activate   # Windows
-
-# 方式2：安装并使用 shell 插件
-poetry self add poetry-plugin-shell
-poetry shell
+.venv\Scripts\activate  # Windows
 ```
 ### 3. 环境配置
 
@@ -143,7 +144,7 @@ sudo systemctl start redis-stack-server
 ```bash
 # 确保虚拟环境已激活（命令行前缀应显示虚拟环境名称）
 # 运行主程序
-poetry run python -m src.FeishuWebHook
+uv run python -m src.FeishuWebHook
 ```
 
 ### 2. 飞书配置

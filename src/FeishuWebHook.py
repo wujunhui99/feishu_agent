@@ -9,7 +9,8 @@ from lark_oapi.api.im.v1 import *
 from typing import Any
 
 from src.Agents import AgentClass
-from src.Storage import add_user, set_processing_user
+from src.MultiAgents import MultiAgentOrchestrator
+from src.Storage import add_user
 from dotenv import load_dotenv as _load_dotenv
 
 _load_dotenv()
@@ -47,8 +48,12 @@ async def process_message_async(message_text: str, user_id: str, message_id: str
         # 记录用户信息
         add_user(user_id, {"user_id": user_id, "chat_id": chat_id})
         
-        # 处理消息 - 直接传递用户ID
-        response = AgentClass().run_agent(message_text, user_id=user_id)
+        # 处理消息 - 根据开关选择单体Agent或多智能体编排
+        use_multi = os.getenv("USE_MULTI_AGENT", "0").lower() in ["1", "true", "yes"]
+        if use_multi:
+            response = MultiAgentOrchestrator().run(message_text, user_id=user_id)
+        else:
+            response = AgentClass().run_agent(message_text, user_id=user_id)
         reply_text = response['output']
         
         logger.info(f"Generated reply: {reply_text}")
@@ -82,6 +87,9 @@ def handle_message_receive_v1(event: P2ImMessageReceiveV1) -> None:
     """处理接收消息事件 - 使用正确的事件类型"""
 
     try:
+        print("=" * 50)
+        print("MESSAGE RECEIVED - Handler called!")
+        print("=" * 50)
         logger.info(f"Received message event: {lark.JSON.marshal(event, indent=4)}")
         
         # 获取事件数据
